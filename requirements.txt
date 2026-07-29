@@ -3,3 +3,10 @@ pandas
 numpy
 plotly
 scikit-learn
+torch
+reportlab
+google-generativeai
+langchain
+langchain-community
+sentence-transformers
+faiss-cpu
