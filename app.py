@@ -55,6 +55,15 @@ if data_source == "Upload CSV":
 
 default_data_path = os.path.join("data", "budgetwise_finance_dataset.csv")
 
+if data_source == "Built-in BudgetWise Dataset" and not os.path.exists(default_data_path):
+    st.warning("⚠️ The built-in BudgetWise dataset could not be found.")
+    st.markdown(
+        "Please **Upload a CSV** using the sidebar, or download the default dataset "
+        "from the Kaggle link provided in the README and place it at "
+        "`data/budgetwise_finance_dataset.csv`."
+    )
+    st.stop()
+
 # ═══════════════════════════════════════════════════════════════════════
 # 3. Validation & Cleaning Pipeline
 # ═══════════════════════════════════════════════════════════════════════

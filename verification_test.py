@@ -13,12 +13,13 @@ sys.path.insert(0, os.getcwd())
 
 from utils.validation import validate_dataset
 from utils.splitting import chronological_split
-from utils.evaluation import evaluate_model, compare_models
+from utils.evaluation import evaluate_model, compare_models, save_validation_results, compute_residual_metrics
 from models.forecasting import (
     predict_linear_regression,
     train_and_predict_lstm,
     evaluate_lr_on_split,
     evaluate_lstm_on_split,
+    evaluate_fe_models_on_split,
     TORCH_AVAILABLE,
 )
 
@@ -30,6 +31,11 @@ def print_section(title):
 # 1. Built-in dataset
 print_section("Built-in dataset validation")
 builtin_path = os.path.join("data", "budgetwise_finance_dataset.csv")
+
+if not os.path.exists(builtin_path):
+    print(f"Default dataset not found at {builtin_path}. Skipping verification tests.")
+    sys.exit(0)
+
 df_builtin, summary_builtin, errors_builtin = validate_dataset(builtin_path)
 assert not errors_builtin, f"Built-in dataset errors: {errors_builtin}"
 assert not df_builtin.empty, "Built-in dataset resulted in empty df"
@@ -62,28 +68,62 @@ print(f"Multi-user valid rows: {sum_multi.get('valid_rows')}, users: {sum_multi.
 # Helper to test a dataframe through the pipeline
 def run_pipeline(df, label):
     print_section(f"Pipeline for {label}")
-    # Ensure User_ID column exists
     if "User_ID" not in df.columns:
         df["User_ID"] = "All"
-    # Pick first user
     selected_user = df["User_ID"].unique()[0]
     df_user = df[df["User_ID"] == selected_user].copy()
+    
     # Chronological split
     train_df, val_df, test_df, split_summary = chronological_split(df_user)
     print("Split summary:", split_summary)
-    # LR evaluation
-    lr_y_true, lr_y_pred = evaluate_lr_on_split(train_df, test_df)
-    lr_metrics = evaluate_model(lr_y_true, lr_y_pred) if len(lr_y_true) > 0 else {}
-    # LSTM evaluation (if torch available)
+
+    all_eval_metrics = {}
+    best_y_true = None
+    best_y_pred = None
+
+    # 1. Baseline Linear Regression
+    lr_y_true, lr_y_pred = evaluate_lr_on_split(train_df, val_df)
+    if len(lr_y_true) > 0:
+        all_eval_metrics["Linear Regression (Baseline)"] = evaluate_model(lr_y_true, lr_y_pred, include_r2=True)
+        best_y_true, best_y_pred = lr_y_true, lr_y_pred
+
+    # 2. Feature-Engineered Models (Ridge, Random Forest, HistGradientBoosting)
+    fe_results = evaluate_fe_models_on_split(train_df, val_df)
+    for model_name, (y_t, y_p) in fe_results.items():
+        if len(y_t) > 0:
+            all_eval_metrics[model_name] = evaluate_model(y_t, y_p, include_r2=True)
+
+    # 3. PyTorch LSTM
     if TORCH_AVAILABLE:
-        lstm_y_true, lstm_y_pred, lstm_err = evaluate_lstm_on_split(train_df, test_df)
-        lstm_metrics = evaluate_model(lstm_y_true, lstm_y_pred) if lstm_err is None and len(lstm_y_true) > 0 else {}
-    else:
-        lstm_metrics = None
+        lstm_y_true, lstm_y_pred, lstm_err = evaluate_lstm_on_split(train_df, val_df)
+        if lstm_err is None and len(lstm_y_true) > 0:
+            all_eval_metrics["LSTM (PyTorch Optimized)"] = evaluate_model(lstm_y_true, lstm_y_pred, include_r2=True)
+
     # Model comparison
-    comp_df, best = compare_models(lr_metrics, lstm_metrics)
-    print("Model comparison:\n", comp_df)
-    print("Best model:", best)
+    comp_df, best_model_name = compare_models(all_models=all_eval_metrics)
+    print("Model validation comparison:\n", comp_df)
+    print("Best performing model (by RMSE):", best_model_name)
+
+    # Residual Analysis for best model
+    if best_model_name == "LSTM (PyTorch Optimized)" and TORCH_AVAILABLE:
+        r_y_t, r_y_p = lstm_y_true, lstm_y_pred
+    elif best_model_name in fe_results:
+        r_y_t, r_y_p = fe_results[best_model_name]
+    else:
+        r_y_t, r_y_p = lr_y_true, lr_y_pred
+
+    if len(r_y_t) > 0:
+        res_metrics = compute_residual_metrics(r_y_t, r_y_p)
+        print(f"Residual analysis for {best_model_name}:")
+        print(f"  Mean Residual: {res_metrics['mean_residual']:.2f}")
+        print(f"  Std Residual:  {res_metrics['std_residual']:.2f}")
+        print(f"  Max Absolute Error: {res_metrics['max_error']:.2f}")
+        print(f"  Skewness: {res_metrics['skewness']:.4f}")
+
+    # Save validation results to CSV
+    csv_report_path = save_validation_results(comp_df, "reports/model_validation_results.csv")
+    assert os.path.exists(csv_report_path), f"Validation report missing at {csv_report_path}"
+    print(f"Validation report saved successfully to {csv_report_path}")
     # Final LR prediction (retrained on all data)
     pred_amount, slope, cat_preds, lr_monthly = predict_linear_regression(df_user, 6)
     print(f"Predicted next month amount: {pred_amount:.2f}, slope: {slope:.2f}")
