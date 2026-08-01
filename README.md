@@ -10,18 +10,16 @@ An AI-powered financial analytics and budgeting application that combines machin
 - **Vector Database Retrieval (FAISS)**: Fast semantic search over financial knowledge bases.
 - **Data Quality & Validation Pipeline**: Automatic column auto-mapping, anomaly detection, and validation reporting.
 
-## 📊 Dataset Setup
+## 📊 Dataset
 
-To keep this repository lightweight, the default dataset is not included directly in the repository.
+The default **BudgetWise Personal Finance Dataset** is included out-of-the-box in this repository at `data/budgetwise_finance_dataset.csv`.
 
-1. **Download**: Download the **BudgetWise Dataset** from Kaggle:
-   - 🔗 **Kaggle Dataset**: [BudgetWise Personal Finance Dataset](https://www.kaggle.com/datasets/mohammedarfathr/budgetwise-personal-finance-dataset)
+**Source:** This project uses the dataset from Kaggle.
+- 🔗 **Kaggle Dataset:** [BudgetWise Personal Finance Dataset](https://www.kaggle.com/datasets/mohammedarfathr/budgetwise-personal-finance-dataset)
 
-2. **Placement**: Save the downloaded CSV file in the `data/` directory:
-   ```
-   data/budgetwise_finance_dataset.csv
-   ```
-   *Note: You can also upload any custom transaction CSV file directly through the application sidebar.*
+**License:** CC0 (Public Domain)
+
+*Note: You can also upload any custom transaction CSV file directly through the application sidebar.*
 
 ## 🚀 Getting Started
 

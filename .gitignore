@@ -9,6 +9,5 @@ __pycache__/
 .vscode/
 *.log
 
-# BudgetWise datasets
-data/budgetwise_finance_dataset.csv
-data/budgetwise_synthetic_dataset.csv
+data/*
+!data/budgetwise_finance_dataset.csv
